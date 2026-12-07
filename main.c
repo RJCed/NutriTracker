@@ -1170,7 +1170,7 @@ static void dailyReport(void) {
     getTodayDate(today);
 
     double calories = 0.0, protein = 0.0, carbs = 0.0, fat = 0.0;
-    double fiber = 0.0, totalSugar = 0.0, sodium = 0.0;
+    double fiber = 0.0, totalSugar = 0.0, addedSugar = 0.0, sodium = 0.0;
     int entries = 0;
 
     for (int i = 0; i < logCount; i++) {
@@ -1189,6 +1189,7 @@ static void dailyReport(void) {
         fat += f->fat * s;
         fiber += f->fiber * s;
         totalSugar += f->totalSugar * s;
+        addedSugar += f->addedSugar * s;
         sodium += f->sodium * s;
         entries++;
     }
@@ -1210,6 +1211,7 @@ static void dailyReport(void) {
     printf("  %-14s %10.10g %s\n",   "Fat:",         fat,         "g");
     printf("  %-14s %10.10g %s\n",   "Fiber:",       fiber,       "g");
     printf("  %-14s %10.10g %s\n",   "Total sugar:", totalSugar,  "g");
+    printf("  %-14s %10.10g %s\n",   "Added sugar:", addedSugar,  "g");
     printf("  %-14s %10.10g %s\n",   "Sodium:",      sodium,      "mg");
 
     printf("\n  Daily target: %.10g kcal\n", userSettings.dailyTarget);
