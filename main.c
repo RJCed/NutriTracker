@@ -175,14 +175,29 @@ static int initializeDataFiles(void);
 static void printMenu(void);
 static void menuLoop(void);
 
+/* UI helpers */
+static void printRule(void);
+
 int main(void);
 
 /* ------------------------------------------------------------------ */
-/* 5. Main                                                             */
+/* 5. UI helpers                                                       */
+/* ------------------------------------------------------------------ */
+
+static void printRule(void) {
+    printf("------------------------------------------------------------\n");
+}
+
+/* ------------------------------------------------------------------ */
+/* 6. Main                                                             */
 /* ------------------------------------------------------------------ */
 
 int main(void) {
-    printf("=== NutriTracker ===\n");
+    printf("\n");
+    printRule();
+    printf("  NutriTracker — nutrition & diet manager\n");
+    printRule();
+    printf("\n");
 
     if (initializeDataFiles() != 0) {
         fprintf(stderr, "Fatal: could not initialize the data files; the program will not start.\n");
@@ -193,27 +208,30 @@ int main(void) {
     }
 
     printf("Loaded %d food(s) and %d log entr%s.\n", foodCount, logCount, logCount == 1 ? "y" : "ies");
-    printf("Daily target: %.10g kcal | Diet: %s\n\n", userSettings.dailyTarget, DIET_NAMES[userSettings.currentDiet - 1]);
+    printf("Daily target: %.10g kcal | Diet: %s\n", userSettings.dailyTarget, DIET_NAMES[userSettings.currentDiet - 1]);
 
     menuLoop();
     return EXIT_SUCCESS;
 }
 
 /* ------------------------------------------------------------------ */
-/* 6. Menu                                                             */
+/* 7. Menu                                                             */
 /* ------------------------------------------------------------------ */
 
 static void printMenu(void) {
-    printf("---------- Main Menu ----------\n");
-    printf("1. Select Diet Category\n");
-    printf("2. View Food Database\n");
-    printf("3. Evaluate Food for My Diet\n");
-    printf("4. Add Custom Food Product\n");
-    printf("5. Set Daily Calorie Target\n");
-    printf("6. Record Food Intake\n");
-    printf("7. View Daily Nutrition Report\n");
-    printf("8. Exit Program\n");
-    printf("Choice: ");
+    printf("\n");
+    printRule();
+    printf("  MAIN MENU\n");
+    printRule();
+    printf("  1. Select Diet Category\n");
+    printf("  2. View Food Database\n");
+    printf("  3. Evaluate Food for My Diet\n");
+    printf("  4. Add Custom Food Product\n");
+    printf("  5. Set Daily Calorie Target\n");
+    printf("  6. Record Food Intake\n");
+    printf("  7. View Daily Nutrition Report\n");
+    printf("  8. Exit Program\n");
+    printf("\n  Choice: ");
     fflush(stdout);
 }
 
@@ -227,7 +245,7 @@ static void menuLoop(void) {
             return;
         }
         if (st != INPUT_OK) {
-            printf("Invalid input. Please enter a number between 1 and 8.\n\n");
+            printf("  Invalid input. Please enter a number between 1 and 8.\n");
             continue;
         }
         switch (choice) {
@@ -242,14 +260,14 @@ static void menuLoop(void) {
                 printf("Goodbye!\n");
                 return;
             default:
-                printf("Invalid choice. Please enter a number between 1 and 8.\n\n");
+                printf("  Invalid choice. Please enter a number between 1 and 8.\n");
                 break;
         }
     }
 }
 
 /* ------------------------------------------------------------------ */
-/* 7. Input-handling functions                                         */
+/* 8. Input-handling functions                                         */
 /* ------------------------------------------------------------------ */
 
 /* Read one line with fgets(). The trailing newline (and optional CR) is
@@ -312,7 +330,7 @@ static InputStatus promptInteger(const char *label, int min, int max, int *out) 
             return st; /* EOF, too long, or non-numeric */
         }
         if (value < min || value > max) {
-            printf("Please enter a whole number between %d and %d.\n", min, max);
+            printf("  Please enter a whole number between %d and %d.\n", min, max);
             continue;
         }
         *out = value;
@@ -334,16 +352,16 @@ static InputStatus promptDouble(const char *label, int allowZero, double *out) {
         }
         double value;
         if (parseDoubleStrict(line, &value) != 0) {
-            printf("Invalid number. Please enter a plain numeric value.\n");
+            printf("  Invalid number. Please enter a plain numeric value.\n");
             continue;
         }
         if (allowZero) {
             if (value < 0.0) {
-                printf("Value must not be negative.\n");
+                printf("  Value must not be negative.\n");
                 continue;
             }
         } else if (value <= 0.0) {
-            printf("Value must be greater than zero.\n");
+            printf("  Value must be greater than zero.\n");
             continue;
         }
         *out = value;
@@ -352,7 +370,7 @@ static InputStatus promptDouble(const char *label, int allowZero, double *out) {
 }
 
 /* ------------------------------------------------------------------ */
-/* 8. Validation helpers                                               */
+/* 9. Validation helpers                                               */
 /* ------------------------------------------------------------------ */
 
 static int parseIntStrict(const char *s, int *out) {
@@ -465,7 +483,7 @@ static int splitCsvLine(char *line, char *fields[], int maxFields) {
 }
 
 /* ------------------------------------------------------------------ */
-/* 9. File handling                                                    */
+/* 10. File handling                                                   */
 /* ------------------------------------------------------------------ */
 
 static int fileExists(const char *path) {
@@ -892,7 +910,7 @@ static int initializeDataFiles(void) {
 }
 
 /* ------------------------------------------------------------------ */
-/* 10. Food database functions                                         */
+/* 11. Food database functions                                         */
 /* ------------------------------------------------------------------ */
 
 static int findFoodIndex(int id) {
@@ -904,7 +922,10 @@ static int findFoodIndex(int id) {
     return -1;
 }
 
-/* New IDs are max(existing) + 1 so IDs of saved records are never reused. */
+/* New IDs are max(existing) + 1 so IDs of saved records are never reused.
+    If maxId is INT_MAX (only possible via a hand-edited CSV), return 0 so
+    the caller's capacity check or the next load's id<=0 validation catches
+    it instead of triggering signed overflow. */
 static int nextFoodId(void) {
     int maxId = 0;
     for (int i = 0; i < foodCount; i++) {
@@ -912,24 +933,32 @@ static int nextFoodId(void) {
             maxId = foodDatabase[i].id;
         }
     }
+    if (maxId == INT_MAX) {
+        return 0; /* signals failure; loadFoods rejects id <= 0 */
+    }
     return maxId + 1;
 }
 
 static void printFoodRow(const Food *fd) {
-    printf("%-4d %-24s %8.10g %8.10g %8.10g %8.10g %8.10g %10.10g %10.10g %8.10g\n",
+    printf("  %-4d %-22s %6.10g %8.10g %8.10g %7.10g %7.10g %9.10g %9.10g %7.10g\n",
             fd->id, fd->name, fd->calories, fd->protein, fd->carbohydrates,
             fd->fat, fd->fiber, fd->totalSugar, fd->addedSugar, fd->sodium);
 }
 
 static void viewFoodDatabase(void) {
     if (foodCount == 0) {
-        printf("The food database is empty.\n\n");
+        printf("\n  The food database is empty.\n\n");
         return;
     }
-    printf("\n--- Food Database (%d of %d) ---\n", foodCount, MAX_FOODS);
-    printf("Units: calories kcal; protein/carbs/fat/fiber/sugars g; sodium mg. Per reference serving.\n");
-    printf("%-4s %-24s %8s %8s %8s %8s %8s %10s %10s %8s\n",
+    printf("\n");
+    printRule();
+    printf("  FOOD DATABASE  (%d of %d)\n", foodCount, MAX_FOODS);
+    printRule();
+    printf("  Units: kcal / g / mg — per reference serving\n\n");
+    printf("  %-4s %-22s %6s %8s %8s %7s %7s %9s %9s %7s\n",
         "ID", "Name", "Cal", "Protein", "Carbs", "Fat", "Fiber", "TotSugar", "AddSugar", "Sodium");
+    printf("  %-4s %-22s %6s %8s %8s %7s %7s %9s %9s %7s\n",
+        "--", "----", "---", "-------", "-----", "---", "-----", "--------", "--------", "------");
     for (int i = 0; i < foodCount; i++) {
         printFoodRow(&foodDatabase[i]);
     }
@@ -938,44 +967,49 @@ static void viewFoodDatabase(void) {
 
 static void addCustomFood(void) {
     if (foodCount >= MAX_FOODS) {
-        printf("The food database is full (%d records). Cannot add more.\n\n", MAX_FOODS);
+        printf("\n  The food database is full (%d records). Cannot add more.\n\n", MAX_FOODS);
         return;
     }
 
     char name[FOOD_NAME_LEN];
-    printf("Enter food name (letters, digits, spaces; no commas or quotes; max %d chars): ", NAME_MAX_CHARS);
+    printf("\n  Enter food name (no commas or quotes; max %d chars): ", NAME_MAX_CHARS);
     fflush(stdout);
     InputStatus st = readLine(name, sizeof name);
     if (st == INPUT_EOF) {
         return;
     }
     if (st == INPUT_TOO_LONG) {
-        printf("Name is too long (max %d characters).\n\n", NAME_MAX_CHARS);
+        printf("  Name is too long (max %d characters).\n\n", NAME_MAX_CHARS);
         return;
     }
     if (!validFoodName(name)) {
-        printf("Invalid name: use 1-%d characters with no commas, quotes, or control characters.\n\n",
+        printf("  Invalid name: use 1-%d characters with no commas, quotes, or control characters.\n\n",
         NAME_MAX_CHARS);
         return;
     }
 
     Food food;
     food.id = nextFoodId();
+    if (food.id <= 0) {
+        printf("\n  Cannot assign a new food ID (max ID reached). Food was not added.\n\n");
+        return;
+    }
     strcpy(food.name, name); /* safe: validFoodName bounds the length */
 
-    if (promptDouble("Calories (kcal): ", 1, &food.calories) != INPUT_OK ||
-        promptDouble("Protein (g): ", 1, &food.protein) != INPUT_OK ||
-        promptDouble("Carbohydrates (g): ", 1, &food.carbohydrates) != INPUT_OK ||
-        promptDouble("Fat (g): ", 1, &food.fat) != INPUT_OK ||
-        promptDouble("Fiber (g): ", 1, &food.fiber) != INPUT_OK ||
-        promptDouble("Total sugar (g): ", 1, &food.totalSugar) != INPUT_OK ||
-        promptDouble("Added sugar (g): ", 1, &food.addedSugar) != INPUT_OK ||
-        promptDouble("Sodium (mg): ", 1, &food.sodium) != INPUT_OK) {
-        printf("Input closed; food was not added.\n\n");
+    printf("\n  Nutrition per serving (0 allowed for all):\n\n");
+    if (promptDouble("    Calories (kcal):    ", 1, &food.calories) != INPUT_OK ||
+        promptDouble("    Protein (g):        ", 1, &food.protein) != INPUT_OK ||
+        promptDouble("    Carbohydrates (g):  ", 1, &food.carbohydrates) != INPUT_OK ||
+        promptDouble("    Fat (g):            ", 1, &food.fat) != INPUT_OK ||
+        promptDouble("    Fiber (g):          ", 1, &food.fiber) != INPUT_OK ||
+        promptDouble("    Total sugar (g):    ", 1, &food.totalSugar) != INPUT_OK ||
+        promptDouble("    Added sugar (g):    ", 1, &food.addedSugar) != INPUT_OK ||
+        promptDouble("    Sodium (mg):        ", 1, &food.sodium) != INPUT_OK) {
+        printf("\n  Input closed; food was not added.\n\n");
         return;
     }
     if (food.addedSugar > food.totalSugar) {
-        printf("Added sugar (%.10g g) cannot exceed total sugar (%.10g g). Food was not added.\n\n",
+        printf("\n  Added sugar (%.10g g) cannot exceed total sugar (%.10g g). Food was not added.\n\n",
             food.addedSugar, food.totalSugar);
         return;
     }
@@ -983,99 +1017,106 @@ static void addCustomFood(void) {
     foodDatabase[foodCount++] = food;
     if (saveFoods() != 0) {
         foodCount--; /* roll back the in-memory copy so it matches the disk */
-        printf("Error: could not save %s; the food was not added. Existing data was preserved.\n\n",
+        printf("\n  Error: could not save %s; the food was not added. Existing data was preserved.\n\n",
             FOODS_PATH);
         return;
     }
-    printf("Added food ID %d: %s\n\n", food.id, food.name);
+    printf("\n  Added food ID %d: %s\n\n", food.id, food.name);
 }
 
 static void evaluateFood(void) {
     if (foodCount == 0) {
-        printf("The food database is empty.\n\n");
+        printf("\n  The food database is empty.\n\n");
         return;
     }
     int id;
-    InputStatus st = promptInteger("Enter the food ID to evaluate: ", 1, INT_MAX, &id);
+    InputStatus st = promptInteger("\n  Enter the food ID to evaluate: ", 1, INT_MAX, &id);
     if (st != INPUT_OK) {
         return;
     }
     int idx = findFoodIndex(id);
     if (idx < 0) {
-        printf("No food with ID %d exists.\n\n", id);
+        printf("\n  No food with ID %d exists.\n\n", id);
         return;
     }
     const Food *f = &foodDatabase[idx];
 
-    printf("\n--- %s (ID %d), per serving ---\n", f->name, f->id);
-    printf("Calories %.10g kcal | Protein %.10g g | Carbs %.10g g | Fat %.10g g | Fiber %.10g g\n",
-        f->calories, f->protein, f->carbohydrates, f->fat, f->fiber);
-    printf("Total sugar %.10g g | Added sugar %.10g g | Sodium %.10g mg\n",
-        f->totalSugar, f->addedSugar, f->sodium);
-    printf("Screening for: %s\n", DIET_NAMES[userSettings.currentDiet - 1]);
+    printf("\n");
+    printRule();
+    printf("  %s  (ID %d) — per serving\n", f->name, f->id);
+    printRule();
+    printf("\n  Nutrition:\n");
+    printf("    Calories     %8.10g kcal\n", f->calories);
+    printf("    Protein      %8.10g g\n",    f->protein);
+    printf("    Carbs        %8.10g g\n",    f->carbohydrates);
+    printf("    Fat          %8.10g g\n",    f->fat);
+    printf("    Fiber        %8.10g g\n",    f->fiber);
+    printf("    Total sugar  %8.10g g\n",    f->totalSugar);
+    printf("    Added sugar  %8.10g g\n",    f->addedSugar);
+    printf("    Sodium       %8.10g mg\n",   f->sodium);
+    printf("\n  Screening for: %s\n", DIET_NAMES[userSettings.currentDiet - 1]);
+    printf("\n  Result:\n");
 
     switch (userSettings.currentDiet) {
         case 1: /* Balanced Diet */
-            printf("Balanced Diet guidance:\n");
-            printf("- One serving provides %.10g kcal, about %.1f%% of your %.10g kcal daily target.\n",
+            printf("    Balanced Diet guidance:\n");
+            printf("    - One serving = %.10g kcal, about %.1f%% of your %.10g kcal daily target.\n",
                 f->calories, f->calories / userSettings.dailyTarget * 100.0, userSettings.dailyTarget);
-            printf("- Portion-size considerations: every additional serving multiplies all nutrients;\n");
-            printf("  compare the serving count with the remaining calories for the day.\n");
-            printf("- Food-variety considerations: pair this food with vegetables, whole grains, and\n");
-            printf("  lean proteins so the day overall stays balanced.\n");
+            printf("    - Each extra serving multiplies all nutrients — compare with remaining calories.\n");
+            printf("    - Pair with vegetables, whole grains, and lean proteins to stay balanced.\n");
             break;
         case 2: { /* Calorie Deficit Tracking */
             double servings;
-            if (promptDouble("Servings to evaluate: ", 0, &servings) != INPUT_OK) {
+            if (promptDouble("\n  Servings to evaluate: ", 0, &servings) != INPUT_OK) {
                 printf("\n");
                 return;
             }
             double total = f->calories * servings;
             double remaining = userSettings.dailyTarget - total;
-            printf("Selected food: %.10g kcal per serving x %.10g serving(s) = %.10g kcal.\n",
+            printf("    %.10g kcal/serving x %.10g serving(s) = %.10g kcal\n",
                 f->calories, servings, total);
-            printf("Daily target: %.10g kcal (%.1f%% of the target used).\n",
+            printf("    Daily target: %.10g kcal (%.1f%% used)\n",
                 userSettings.dailyTarget, total / userSettings.dailyTarget * 100.0);
             if (remaining >= 0.0) {
-                printf("This fits within the daily target; %.10g kcal remaining.\n", remaining);
+                printf("    Fits within target — %.10g kcal remaining.\n", remaining);
             } else {
-                printf("This exceeds the daily target by %.10g kcal.\n", -remaining);
+                printf("    Exceeds the daily target by %.10g kcal.\n", -remaining);
             }
             break;
         }
         case 3:
-            printf("High Protein requires protein >= %.10g g: %s (%.10g g).\n",
+            printf("    High Protein requires protein >= %.10g g: %s (%.10g g).\n",
                 HIGH_PROTEIN_MIN, f->protein >= HIGH_PROTEIN_MIN ? "MEETS" : "DOES NOT MEET", f->protein);
             break;
         case 4:
-            printf("Low Carbohydrate requires carbs <= %.10g g: %s (%.10g g).\n",
+            printf("    Low Carbohydrate requires carbs <= %.10g g: %s (%.10g g).\n",
                 LOW_CARB_MAX, f->carbohydrates <= LOW_CARB_MAX ? "MEETS" : "DOES NOT MEET", f->carbohydrates);
             break;
         case 5:
-            printf("Low Fat requires fat <= %.10g g: %s (%.10g g).\n",
+            printf("    Low Fat requires fat <= %.10g g: %s (%.10g g).\n",
                 LOW_FAT_MAX, f->fat <= LOW_FAT_MAX ? "MEETS" : "DOES NOT MEET", f->fat);
             break;
         case 6:
-            printf("Low Sodium requires sodium <= %.10g mg: %s (%.10g mg).\n",
+            printf("    Low Sodium requires sodium <= %.10g mg: %s (%.10g mg).\n",
                 LOW_SODIUM_MAX, f->sodium <= LOW_SODIUM_MAX ? "MEETS" : "DOES NOT MEET", f->sodium);
             break;
         case 7:
-            printf("Low Added Sugar requires added sugar <= %.10g g: %s (%.10g g).\n",
+            printf("    Low Added Sugar requires added sugar <= %.10g g: %s (%.10g g).\n",
                 LOW_ADDED_SUGAR_MAX, f->addedSugar <= LOW_ADDED_SUGAR_MAX ? "MEETS" : "DOES NOT MEET", f->addedSugar);
             break;
         case 8:
-            printf("High Fiber requires fiber >= %.10g g: %s (%.10g g).\n",
+            printf("    High Fiber requires fiber >= %.10g g: %s (%.10g g).\n",
                 HIGH_FIBER_MIN, f->fiber >= HIGH_FIBER_MIN ? "MEETS" : "DOES NOT MEET", f->fiber);
             break;
         default:
             break;
     }
-    printf(DISCLAIMER);
+    printf("\n  " DISCLAIMER);
     printf("\n");
 }
 
 /* ------------------------------------------------------------------ */
-/* 11. Food log and report functions                                   */
+/* 12. Food log and report functions                                   */
 /* ------------------------------------------------------------------ */
 
 static void getTodayDate(char out[11]) {
@@ -1089,21 +1130,21 @@ static void getTodayDate(char out[11]) {
 
 static void recordIntake(void) {
     if (logCount >= MAX_LOG_ENTRIES) {
-        printf("The food log is full (%d entries). Cannot record more.\n\n", MAX_LOG_ENTRIES);
+        printf("\n  The food log is full (%d entries). Cannot record more.\n\n", MAX_LOG_ENTRIES);
         return;
     }
     int id;
-    InputStatus st = promptInteger("Enter the food ID you ate: ", 1, INT_MAX, &id);
+    InputStatus st = promptInteger("\n  Enter the food ID you ate: ", 1, INT_MAX, &id);
     if (st != INPUT_OK) {
         return;
     }
     int idx = findFoodIndex(id);
     if (idx < 0) {
-        printf("No food with ID %d exists.\n\n", id);
+        printf("\n  No food with ID %d exists.\n\n", id);
         return;
     }
     double servings;
-    if (promptDouble("Servings: ", 0, &servings) != INPUT_OK) {
+    if (promptDouble("  Servings: ", 0, &servings) != INPUT_OK) {
         printf("\n");
         return;
     }
@@ -1116,11 +1157,11 @@ static void recordIntake(void) {
 
     if (saveFoodLog() != 0) {
         logCount--; /* roll back so memory matches the disk */
-        printf("Error: could not save %s; the entry was not recorded. Existing data was preserved.\n\n",
+        printf("\n  Error: could not save %s; the entry was not recorded. Existing data was preserved.\n\n",
             LOG_PATH);
         return;
     }
-    printf("Recorded %s (ID %d) x %.10g serving(s) on %s.\n\n",
+    printf("\n  Recorded %s (ID %d) x %.10g serving(s) on %s.\n\n",
         foodDatabase[idx].name, id, servings, entry.date);
 }
 
@@ -1152,42 +1193,63 @@ static void dailyReport(void) {
         entries++;
     }
 
-    printf("\n--- Daily Nutrition Report for %s ---\n", today);
+    printf("\n");
+    printRule();
+    printf("  DAILY NUTRITION REPORT — %s\n", today);
+    printRule();
+
     if (entries == 0) {
-        printf("No food intake recorded for today.\n");
+        printf("\n  No food intake recorded for today.\n");
     } else {
-        printf("Entries today: %d\n", entries);
+        printf("\n  Entries today: %d\n", entries);
     }
-    printf("Calories:    %10.10g kcal\n", calories);
-    printf("Protein:     %10.10g g\n", protein);
-    printf("Carbs:       %10.10g g\n", carbs);
-    printf("Fat:         %10.10g g\n", fat);
-    printf("Fiber:       %10.10g g\n", fiber);
-    printf("Total sugar: %10.10g g\n", totalSugar);
-    printf("Sodium:      %10.10g mg\n", sodium);
-    printf("Daily target: %.10g kcal\n", userSettings.dailyTarget);
+
+    printf("\n  %-14s %10.10g %s\n", "Calories:",    calories,    "kcal");
+    printf("  %-14s %10.10g %s\n",   "Protein:",     protein,     "g");
+    printf("  %-14s %10.10g %s\n",   "Carbohydrates:", carbs,     "g");
+    printf("  %-14s %10.10g %s\n",   "Fat:",         fat,         "g");
+    printf("  %-14s %10.10g %s\n",   "Fiber:",       fiber,       "g");
+    printf("  %-14s %10.10g %s\n",   "Total sugar:", totalSugar,  "g");
+    printf("  %-14s %10.10g %s\n",   "Sodium:",      sodium,      "mg");
+
+    printf("\n  Daily target: %.10g kcal\n", userSettings.dailyTarget);
+
+    /* Progress bar: 40 chars wide */
+    double pct = calories / userSettings.dailyTarget;
+    if (pct > 1.0) pct = 1.0;
+    int filled = (int)(pct * 40.0);
+    printf("  [");
+    for (int i = 0; i < 40; i++) {
+        putchar(i < filled ? '#' : '-');
+    }
+    printf("] %.1f%%\n", pct * 100.0);
+
     double remaining = userSettings.dailyTarget - calories;
     if (remaining >= 0.0) {
-        printf("Remaining within target: %.10g kcal\n", remaining);
+        printf("  Remaining within target: %.10g kcal\n", remaining);
     } else {
-        printf("Exceeding target by: %.10g kcal\n", -remaining);
+        printf("  Exceeding target by: %.10g kcal\n", -remaining);
     }
-    printf(DISCLAIMER);
+    printf("\n  " DISCLAIMER);
     printf("\n");
 }
 
 /* ------------------------------------------------------------------ */
-/* 12. Settings functions                                              */
+/* 13. Settings functions                                              */
 /* ------------------------------------------------------------------ */
 
 static void selectDiet(void) {
-    printf("\n--- Select Diet Category ---\n");
+    printf("\n");
+    printRule();
+    printf("  SELECT DIET CATEGORY\n");
+    printRule();
+    printf("\n");
     for (int i = 0; i < DIET_COUNT; i++) {
-        printf("%d. %s%s\n", i + 1, DIET_NAMES[i],
-            userSettings.currentDiet == i + 1 ? " (current)" : "");
+        printf("  %d. %-28s%s\n", i + 1, DIET_NAMES[i],
+            userSettings.currentDiet == i + 1 ? "(current)" : "");
     }
     int diet;
-    if (promptInteger("Select diet (1-8): ", 1, DIET_COUNT, &diet) != INPUT_OK) {
+    if (promptInteger("\n  Select diet (1-8): ", 1, DIET_COUNT, &diet) != INPUT_OK) {
         printf("\n");
         return;
     }
@@ -1195,15 +1257,15 @@ static void selectDiet(void) {
     userSettings.currentDiet = diet;
     if (saveSettings() != 0) {
         userSettings.currentDiet = old;
-        printf("Error: could not save %s; the diet was not changed.\n\n", SETTINGS_PATH);
+        printf("\n  Error: could not save %s; the diet was not changed.\n\n", SETTINGS_PATH);
         return;
     }
-    printf("Diet set to %s.\n\n", DIET_NAMES[diet - 1]);
+    printf("\n  Diet set to %s.\n\n", DIET_NAMES[diet - 1]);
 }
 
 static void setCalorieTarget(void) {
     double target;
-    if (promptDouble("New daily calorie target (kcal, > 0): ", 0, &target) != INPUT_OK) {
+    if (promptDouble("\n  New daily calorie target (kcal, > 0): ", 0, &target) != INPUT_OK) {
         printf("\n");
         return;
     }
@@ -1211,8 +1273,8 @@ static void setCalorieTarget(void) {
     userSettings.dailyTarget = target;
     if (saveSettings() != 0) {
         userSettings.dailyTarget = old;
-        printf("Error: could not save %s; the target was not changed.\n\n", SETTINGS_PATH);
+        printf("\n  Error: could not save %s; the target was not changed.\n\n", SETTINGS_PATH);
         return;
     }
-    printf("Daily calorie target set to %.10g kcal.\n\n", target);
+    printf("\n  Daily calorie target set to %.10g kcal.\n\n", target);
 }
