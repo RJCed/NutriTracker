@@ -7,18 +7,33 @@ data is persisted in plain CSV files under `data/`.
 
 ## Requirements
 
-- A C11 compiler (developed with GCC 13 on Linux)
+- A C11 compiler (GCC, Clang, MinGW, or MSVC)
 - Standard C library only — no external libraries, no database engine
+- Works on Linux, macOS, and Windows
 
 ## Compilation
 
-Strict build (recommended):
+Linux / macOS (GCC or Clang):
 
 ```sh
 gcc -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wstrict-prototypes -g main.c -o nutritracker
 ```
 
-Memory-safety debug build (AddressSanitizer + UndefinedBehaviorSanitizer):
+Windows (MinGW):
+
+```sh
+gcc -std=c11 -Wall -Wextra -Wpedantic -g main.c -o nutritracker.exe
+```
+
+Windows (MSVC):
+
+```cmd
+cl /std:c11 /W4 main.c
+```
+
+Or just use `make` on any platform with GCC/Clang/MinGW.
+
+Memory-safety debug build (AddressSanitizer + UndefinedBehaviorSanitizer, GCC/Clang only):
 
 ```sh
 gcc -std=c11 -Wall -Wextra -Wpedantic -g \

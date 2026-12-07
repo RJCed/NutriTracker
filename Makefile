@@ -2,6 +2,9 @@ CC      = gcc
 CFLAGS  = -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wstrict-prototypes -g
 SRC     = main.c
 
+# On Windows (MinGW), the output gets a .exe suffix automatically.
+# MSVC: cl /std:c11 /W4 main.c
+
 .PHONY: all debug test test-full clean
 
 all: nutritracker
@@ -22,4 +25,4 @@ test-full: nutritracker
 	@bash tests/run_tests.sh
 
 clean:
-	rm -f nutritracker nutritracker-debug
+	rm -f nutritracker nutritracker-debug nutritracker.exe nutritracker-debug.exe

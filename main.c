@@ -195,7 +195,7 @@ static void printRule(void) {
 int main(void) {
     printf("\n");
     printRule();
-    printf("  NutriTracker — nutrition & diet manager\n");
+    printf("  NutriTracker - nutrition & diet manager\n");
     printRule();
     printf("\n");
 
@@ -496,8 +496,10 @@ static int fileExists(const char *path) {
 }
 
 /* Safe save: write everything to a temporary file in the same directory,
-    verify the writes, close it, then atomically replace the original with
-    rename(). On any failure the original file is left untouched. */
+    verify the writes, close it, then replace the original with rename().
+    On POSIX, rename() atomically replaces the destination. On Windows,
+    rename() fails if the destination exists, so we remove it first
+    (not atomic, but the tmp file is still fully written and closed). */
 static int saveFileAtomic(const char *path, const char *tmpPath, int (*writer)(FILE *)) {
     FILE *f = fopen(tmpPath, "w");
     if (f == NULL) {
@@ -525,6 +527,10 @@ static int saveFileAtomic(const char *path, const char *tmpPath, int (*writer)(F
         remove(tmpPath);
         return -1;
     }
+#ifdef _WIN32
+    /* Windows rename() does not overwrite an existing file. */
+    remove(path);
+#endif
     if (rename(tmpPath, path) != 0) {
         fprintf(stderr, "Error: cannot replace %s with %s: %s\n", path, tmpPath, strerror(errno));
         remove(tmpPath);
@@ -954,7 +960,7 @@ static void viewFoodDatabase(void) {
     printRule();
     printf("  FOOD DATABASE  (%d of %d)\n", foodCount, MAX_FOODS);
     printRule();
-    printf("  Units: kcal / g / mg — per reference serving\n\n");
+    printf("  Units: kcal / g / mg - per reference serving\n\n");
     printf("  %-4s %-22s %6s %8s %8s %7s %7s %9s %9s %7s\n",
         "ID", "Name", "Cal", "Protein", "Carbs", "Fat", "Fiber", "TotSugar", "AddSugar", "Sodium");
     printf("  %-4s %-22s %6s %8s %8s %7s %7s %9s %9s %7s\n",
@@ -1043,7 +1049,7 @@ static void evaluateFood(void) {
 
     printf("\n");
     printRule();
-    printf("  %s  (ID %d) — per serving\n", f->name, f->id);
+    printf("  %s  (ID %d) - per serving\n", f->name, f->id);
     printRule();
     printf("\n  Nutrition:\n");
     printf("    Calories     %8.10g kcal\n", f->calories);
@@ -1062,7 +1068,7 @@ static void evaluateFood(void) {
             printf("    Balanced Diet guidance:\n");
             printf("    - One serving = %.10g kcal, about %.1f%% of your %.10g kcal daily target.\n",
                 f->calories, f->calories / userSettings.dailyTarget * 100.0, userSettings.dailyTarget);
-            printf("    - Each extra serving multiplies all nutrients — compare with remaining calories.\n");
+            printf("    - Each extra serving multiplies all nutrients - compare with remaining calories.\n");
             printf("    - Pair with vegetables, whole grains, and lean proteins to stay balanced.\n");
             break;
         case 2: { /* Calorie Deficit Tracking */
@@ -1078,7 +1084,7 @@ static void evaluateFood(void) {
             printf("    Daily target: %.10g kcal (%.1f%% used)\n",
                 userSettings.dailyTarget, total / userSettings.dailyTarget * 100.0);
             if (remaining >= 0.0) {
-                printf("    Fits within target — %.10g kcal remaining.\n", remaining);
+                printf("    Fits within target - %.10g kcal remaining.\n", remaining);
             } else {
                 printf("    Exceeds the daily target by %.10g kcal.\n", -remaining);
             }
@@ -1121,7 +1127,13 @@ static void evaluateFood(void) {
 
 static void getTodayDate(char out[11]) {
     time_t t = time(NULL);
+#ifdef _WIN32
+    /* MSVC deprecates localtime(); localtime_s has the reversed argument order. */
+    struct tm tm_buf;
+    struct tm *tm = (localtime_s(&tm_buf, &t) == 0) ? &tm_buf : NULL;
+#else
     struct tm *tm = localtime(&t);
+#endif
     if (tm == NULL || strftime(out, 11, "%Y-%m-%d", tm) == 0) {
         /* Extremely unlikely fallback; keeps the buffer a valid string. */
         strcpy(out, "1970-01-01");
@@ -1196,7 +1208,7 @@ static void dailyReport(void) {
 
     printf("\n");
     printRule();
-    printf("  DAILY NUTRITION REPORT — %s\n", today);
+    printf("  DAILY NUTRITION REPORT - %s\n", today);
     printRule();
 
     if (entries == 0) {
